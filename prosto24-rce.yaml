@@ -1,0 +1,97 @@
+# Home Assistant REST package — Prosto24.com (RCE PSE & TGE RDN / SDAC)
+# Umieść w /config/packages/prosto24_rce.yaml lub wklej sekcję `rest:` do configuration.yaml
+
+rest:
+  - resource: https://prosto24.com/api/rce.json
+    scan_interval: 900 # co 15 min
+    timeout: 15
+    headers:
+      Accept: application/json
+    sensor:
+      - name: "RCE teraz netto"
+        unique_id: prosto24_rce_teraz_netto
+        unit_of_measurement: "PLN/kWh"
+        device_class: monetary
+        state_class: measurement
+        value_template: >
+          {% set h = now().hour %}
+          {% set items = value_json.todayHourly | selectattr('hour_idx', 'eq', h) | list %}
+          {{ items[0].rce_netto_kwh | round(4) if items else 'unknown' }}
+        json_attributes_path: "$.todaySummary"
+        json_attributes:
+          - business_date
+          - best_3h_window
+          - best_3h_avg_kwh
+          - min_hour
+          - max_hour
+          - negative_slots
+
+      - name: "RCE teraz brutto"
+        unique_id: prosto24_rce_teraz_brutto
+        unit_of_measurement: "PLN/kWh"
+        device_class: monetary
+        state_class: measurement
+        value_template: >
+          {% set h = now().hour %}
+          {% set items = value_json.todayHourly | selectattr('hour_idx', 'eq', h) | list %}
+          {{ items[0].rce_brutto_kwh | round(4) if items else 'unknown' }}
+
+      - name: "TGE SDAC teraz netto"
+        unique_id: prosto24_tge_sdac_teraz_netto
+        unit_of_measurement: "PLN/kWh"
+        device_class: monetary
+        state_class: measurement
+        value_template: >
+          {% set h = now().hour %}
+          {% set items = value_json.todayHourly | selectattr('hour_idx', 'eq', h) | list %}
+          {{ items[0].csdac_netto_kwh | round(4) if items else 'unknown' }}
+
+      - name: "RCE dziś min"
+        unique_id: prosto24_rce_dzis_min
+        unit_of_measurement: "PLN/kWh"
+        device_class: monetary
+        value_template: "{{ value_json.todaySummary.min_netto_kwh | round(4) }}"
+        json_attributes_path: "$.todaySummary"
+        json_attributes:
+          - min_hour
+          - best_3h_window
+          - best_3h_avg_kwh
+
+      - name: "RCE dziś średnia"
+        unique_id: prosto24_rce_dzis_srednia
+        unit_of_measurement: "PLN/kWh"
+        device_class: monetary
+        value_template: "{{ value_json.todaySummary.avg_netto_kwh | round(4) }}"
+
+      - name: "RCE dziś max"
+        unique_id: prosto24_rce_dzis_max
+        unit_of_measurement: "PLN/kWh"
+        device_class: monetary
+        value_template: "{{ value_json.todaySummary.max_netto_kwh | round(4) }}"
+        json_attributes_path: "$.todaySummary"
+        json_attributes:
+          - max_hour
+          - peak_3h_window
+
+      - name: "RCE ujemne kwadranse"
+        unique_id: prosto24_rce_ujemne_kwadranse
+        unit_of_measurement: "slotów"
+        state_class: measurement
+        value_template: "{{ value_json.todaySummary.negative_slots | int(0) }}"
+
+      - name: "RCE jutro średnia"
+        unique_id: prosto24_rce_jutro_srednia
+        unit_of_measurement: "PLN/kWh"
+        device_class: monetary
+        value_template: >
+          {{ value_json.tomorrowSummary.avg_netto_kwh | round(4)
+             if value_json.tomorrowSummary else 'unavailable' }}
+        json_attributes_path: "$.tomorrowSummary"
+        json_attributes:
+          - business_date
+          - min_netto_kwh
+          - min_hour
+          - max_netto_kwh
+          - max_hour
+          - best_3h_window
+          - negative_slots
